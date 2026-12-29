@@ -6,10 +6,10 @@
 
 **«Forge & Paper unidos bajo el trébol de fuego»**
 
-[![Versión](https://shields.io)](https://github.com)
+[![Version](https://shields.io)](https://github.com)
 [![Plataforma](https://shields.io)](https://github.com)
 [![Python](https://shields.io)](https://python.org)
-[![Licencia](https://shields.io)](https://github.com)
+[![Autor](https://shields.io)](https://github.com/Zerimar906)
 
 Gestor de escritorio moderno, rápido y todo-en-uno para crear, configurar, optimizar y publicar servidores de **Minecraft** en Windows sin necesidad de conocimientos técnicos avanzados.
 
