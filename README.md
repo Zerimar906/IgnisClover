@@ -3,11 +3,11 @@
   <h1>IgnisClover</h1>
   <p><strong>«Forge &amp; Paper unidos bajo el trébol de fuego»</strong></p>
 
-  <p>
-    <img src="https://shields.io" alt="Versión" />
-    <img src="https://shields.io" alt="Windows" />
-    <img src="https://shields.io" alt="Python" />
-    <img src="https://shields.io" alt="Autor" />
+    <p>
+    <img src="https://img.shields.io/badge/Versi%C3%B3n-v12.0.0-9333EA?style=for-the-badge" alt="Versión" />
+    <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0284C7?style=for-the-badge" alt="Windows" />
+    <img src="https://img.shields.io/badge/Python-3.12-10B981?style=for-the-badge" alt="Python" />
+    <img src="https://img.shields.io/badge/Autor-Zerimar906-DC2626?style=for-the-badge" alt="Autor" />
   </p>
 
   <p>
