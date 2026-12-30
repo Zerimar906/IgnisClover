@@ -1,4 +1,4 @@
-﻿import os, webbrowser, threading, requests
+﻿import webbrowser, threading, requests
 from core import APP_NAME, VER
 from modern_ui import messagebox
 
@@ -7,10 +7,11 @@ REPO = "Zerimar906/IgnisClover"
 def check_github_updates(app, silent=True):
     def wk():
         try:
-            r = requests.get(f"https://github.com{REPO}/releases/latest", timeout=10)
+            api_url = f"https://github.com{REPO}/releases/latest"
+            r = requests.get(api_url, headers={"User-Agent": f"{APP_NAME}/{VER}"}, timeout=10)
             if r.status_code != 200:
                 if not silent:
-                    app.after(0, lambda: messagebox.showinfo(APP_NAME, f"Ya tienes la \u00faltima versi\u00f3n instalada (v{VER})."))
+                    app.after(0, lambda: messagebox.showinfo(APP_NAME, f"Ya tienes la última versión instalada (v{VER})."))
                 return
             data = r.json()
             tag = data.get("tag_name", "").lstrip("vV").strip()
@@ -21,12 +22,12 @@ def check_github_updates(app, silent=True):
                         dl_url = a.get("browser_download_url", dl_url)
                         break
                 def ask_dl():
-                    if messagebox.askyesno(APP_NAME, f"\u00a1Nueva versi\u00f3n disponible: v{tag}!\n(Tu versi\u00f3n actual es v{VER})\n\n\u00bfDeseas descargar el nuevo instalador ahora?"):
+                    if messagebox.askyesno(APP_NAME, f"¡Nueva versión disponible: v{tag}!\n(Tu versión actual es v{VER})\n\n¿Deseas descargar el nuevo instalador ahora?"):
                         webbrowser.open(dl_url)
                 app.after(0, ask_dl)
             elif not silent:
-                app.after(0, lambda: messagebox.showinfo(APP_NAME, f"Ya tienes la \u00faltima versi\u00f3n instalada (v{VER})."))
+                app.after(0, lambda: messagebox.showinfo(APP_NAME, f"Ya tienes la última versión instalada (v{VER})."))
         except Exception:
             if not silent:
-                app.after(0, lambda: messagebox.showinfo(APP_NAME, f"Versi\u00f3n actual: v{VER} (sin conexi\u00f3n a GitHub)."))
+                app.after(0, lambda: messagebox.showinfo(APP_NAME, f"Versión actual: v{VER} (sin conexión a GitHub)."))
     threading.Thread(target=wk, daemon=True).start()

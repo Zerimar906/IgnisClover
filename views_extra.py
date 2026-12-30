@@ -1,16 +1,15 @@
-from modern_ui import ModernDropdown
-import os, sys
-_BASE = getattr(sys, '_MEIPASS', os.path.abspath('.'))
-def _asset(p): return os.path.join(_BASE, p)
-import os, math, shutil, threading
+﻿import os, sys, math, shutil, threading
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import filedialog
-from modern_ui import messagebox
 from PIL import Image
 import customtkinter as ctk
 from core import APP_NAME, install_core, search_addons, download_addon, resolve_jar_icon, fetch_icon_file
+from modern_ui import ModernDropdown, messagebox
 
-P = {"bg": "#171624", "card": "#212033", "elev": "#2B2942", "bdr": "#383654", "red": "#9F0712", "red_l": "#DC2626", "purp": "#6E11B0", "purp_l": "#9333EA", "txt": "#F8FAFC", "mut": "#9CA3AF"}
+_BASE = getattr(sys, "_MEIPASS", os.path.abspath("."))
+def _asset(p): return os.path.join(_BASE, p)
+
+P = {"bg": "#141322", "card": "#1F1D32", "elev": "#28263E", "bdr": "#3A365C", "red": "#9F0712", "red_l": "#DC2626", "purp": "#6E11B0", "purp_l": "#9333EA", "txt": "#F8FAFC", "mut": "#9CA3AF"}
 
 class AddonsIntegratedView:
     def __init__(self, app, folder, title):
@@ -19,7 +18,7 @@ class AddonsIntegratedView:
         self.kind = "plugin" if folder == "plugins" else "mod"
         self.loader = "paper" if folder == "plugins" else "forge"
         self.ver = self.srv.get("mc_version", "1.20.1")
-        self.def_ico = ctk.CTkImage(Image.open(f"assets/{'plugins' if folder=='plugins' else 'addons'}.png"), size=(34, 34))
+        self.def_ico = ctk.CTkImage(Image.open(_asset(f"assets/{'plugins' if folder=='plugins' else 'addons'}.png")), size=(34, 34))
         self.build()
 
     def build(self):
@@ -35,8 +34,7 @@ class AddonsIntegratedView:
 
         self.content = ctk.CTkFrame(self.app.body, fg_color="transparent")
         self.content.pack(fill="both", expand=True, padx=36, pady=(0, 4))
-        if self.tab == "INSTALADOS": self.render_installed()
-        else: self.render_store()
+        self.render_installed() if self.tab == "INSTALADOS" else self.render_store()
 
     def switch(self, t): self.tab = t; self.page = 0; self.build()
 
@@ -57,7 +55,7 @@ class AddonsIntegratedView:
         chunk = items[self.page * self.per_page : (self.page + 1) * self.per_page]
 
         top_info = ctk.CTkFrame(self.content, fg_color="transparent"); top_info.pack(fill="x", pady=(2, 4))
-        ctk.CTkLabel(top_info, text=f"{self.folder.capitalize()} instalados: {len(items)}  •  Pagina {self.page+1} de {pages}", text_color=P["mut"], font=ctk.CTkFont(size=12, weight="bold")).pack(side="left", padx=8)
+        ctk.CTkLabel(top_info, text=f"{self.folder.capitalize()} instalados: {len(items)}  •  Página {self.page+1} de {pages}", text_color=P["mut"], font=ctk.CTkFont(size=12, weight="bold")).pack(side="left", padx=8)
         if pages > 1:
             navp = ctk.CTkFrame(top_info, fg_color="transparent"); navp.pack(side="right", padx=8)
             ctk.CTkButton(navp, text="< Anterior", width=90, height=28, corner_radius=14, fg_color=P["card"], hover_color=P["purp"], state="normal" if self.page>0 else "disabled", command=lambda: (setattr(self, "page", self.page-1), self.build())).pack(side="left", padx=3)
@@ -150,15 +148,27 @@ class AddonsIntegratedView:
 class CoreSwitchDialog(ctk.CTkToplevel):
     def __init__(self, master, srv, on_done):
         super().__init__(master); self.srv = srv; self.on_done = on_done
-        self.title("Cambiar server.jar"); self.geometry("540x340"); self.configure(fg_color=P["bg"]); self.grab_set()
-        ctk.CTkLabel(self, text="¿A qué distribución te gustaría cambiarte?", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(18, 12))
-        grid = ctk.CTkFrame(self, fg_color="transparent"); grid.pack(pady=6)
+        self.overrideredirect(True)
+        chroma = "#FF00FF"
+        self.configure(fg_color=chroma)
+        try: self.wm_attributes("-transparentcolor", chroma)
+        except Exception: pass
+        w, h = 540, 360
+        self.geometry(f"{w}x{h}+{(self.winfo_screenwidth()-w)//2}+{(self.winfo_screenheight()-h)//2}")
+        self.attributes("-topmost", True); self.grab_set()
+        card = ctk.CTkFrame(self, fg_color="#1E1C2E", bg_color=chroma, corner_radius=26, border_width=2, border_color="#9333EA")
+        card.pack(fill="both", expand=True, padx=4, pady=4)
+        hdr = ctk.CTkFrame(card, fg_color="transparent"); hdr.pack(fill="x", padx=20, pady=(16, 8))
+        ctk.CTkLabel(hdr, text="Cambiar núcleo del servidor", font=ctk.CTkFont(size=16, weight="bold")).pack(side="left")
+        ctk.CTkButton(hdr, text="✕", width=30, height=30, corner_radius=15, fg_color="#28263E", hover_color="#DC2626", font=ctk.CTkFont(size=12, weight="bold"), command=self.destroy).pack(side="right")
+        grid = ctk.CTkFrame(card, fg_color="transparent"); grid.pack(pady=6)
         self.sel = ctk.StringVar(value=srv.get("type", "Arclight"))
-        for i, name in enumerate(["Arclight", "Paper", "Forge", "Purpur", "Vanilla"]):
-            ctk.CTkRadioButton(grid, text=name, variable=self.sel, value=name, fg_color=P["purp_l"], font=ctk.CTkFont(size=13, weight="bold")).grid(row=i//3, column=i%3, padx=18, pady=10)
-        self.ver = ctk.CTkEntry(self, width=220, height=36, corner_radius=18, fg_color=P["elev"], border_width=1, border_color=P["bdr"]); self.ver.insert(0, srv.get("mc_version", "1.20.1")); self.ver.pack(pady=8)
-        self.lbl = ctk.CTkLabel(self, text="", text_color=P["mut"]); self.lbl.pack()
-        ctk.CTkButton(self, text="SIGUIENTE", width=160, height=38, corner_radius=19, fg_color=P["purp"], hover_color=P["purp_l"], text_color="#FFFFFF", font=ctk.CTkFont(weight="bold"), command=self.apply).pack(pady=10)
+        for i, name in enumerate(["Arclight", "Paper", "Purpur", "Forge", "NeoForge", "Fabric", "Quilt", "Vanilla", "Spigot"]):
+            ctk.CTkRadioButton(grid, text=name, variable=self.sel, value=name, fg_color=P["purp_l"], font=ctk.CTkFont(size=12, weight="bold")).grid(row=i//3, column=i%3, padx=16, pady=8)
+        self.ver = ctk.CTkEntry(card, width=220, height=36, corner_radius=18, fg_color=P["elev"], border_width=1, border_color=P["bdr"], justify="center")
+        self.ver.insert(0, srv.get("mc_version", "1.20.1")); self.ver.pack(pady=8)
+        self.lbl = ctk.CTkLabel(card, text="", text_color=P["mut"]); self.lbl.pack()
+        ctk.CTkButton(card, text="INSTALAR Y CAMBIAR", width=190, height=38, corner_radius=19, fg_color=P["purp"], hover_color=P["purp_l"], font=ctk.CTkFont(weight="bold"), command=self.apply).pack(pady=(6, 16))
 
     def apply(self):
         st = self.sel.get(); v = self.ver.get().strip() or "1.20.1"

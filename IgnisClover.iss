@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId={{8E9A4B12-7F3C-4D21-9A6E-1B5C8D4E2F90}
 AppName=IgnisClover
-AppVersion=11.0.0
+AppVersion=12.0.0
 AppPublisher=Zerimar_906
 DefaultDirName={autopf}\IgnisClover
 DefaultGroupName=IgnisClover
