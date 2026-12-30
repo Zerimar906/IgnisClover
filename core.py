@@ -200,8 +200,8 @@ def install_core(stype, ver, dest, on_progress=None):
         if isinstance(d3, list) and d3: url = d3[0].get("downloads", {}).get("server:default", {}).get("url")
         if not url:
             b = (_safe_json(f"https://papermc.io{ver}") or {}).get("builds", [])
-            if b: url = f"https://papermc.io{ver}/builds/{b[-1]}/downloads/paper-{ver}-{b[-1]}.jar"
-    elif st == "purpur": url = f"https://purpurmc.org{ver}/latest/download"
+            if b: url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
+    elif st == "purpur": url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
     elif st == "vanilla":
         man = _safe_json("https://mojang.com") or {}
         ve = next((v for v in man.get("versions", []) if v["id"] == ver), None)
@@ -212,23 +212,23 @@ def install_core(stype, ver, dest, on_progress=None):
         if m: url = m[0]["files"][0]["url"]
     elif st == "fabric":
         ld, ins = _safe_json(f"https://fabricmc.net{ver}"), _safe_json("https://fabricmc.net")
-        if ld and ins: url = f"https://fabricmc.net{ver}/{ld[0]['loader']['version']}/{ins[0]['version']}/server/jar"
+        if ld and ins: url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
     elif st == "quilt":
         ld, ins = _safe_json(f"https://quiltmc.org{ver}"), _safe_json("https://quiltmc.org")
-        if ld and ins: url = f"https://quiltmc.org{ver}/{ld[0]['loader']['version']}/{ins[0]['version']}/server/jar"
+        if ld and ins: url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
     elif st == "neoforge":
         resp = requests.get("https://neoforged.net", headers=HEADERS, timeout=15)
         if resp.status_code == 200:
             prefix = ver.split(".", 1)[1] + "." if ver.startswith("1.") else ver
             vers = re.findall(r"<version>(" + re.escape(prefix) + r"[^<]+)</version>", resp.text)
-            if vers: url = f"https://neoforged.net{vers[-1]}/neoforge-{vers[-1]}-installer.jar"
+            if vers: url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
     elif st == "forge":
         promos = (_safe_json("https://minecraftforge.net") or {}).get("promos", {})
         fv = promos.get(f"{ver}-recommended") or promos.get(f"{ver}-latest")
-        if fv: url = f"https://minecraftforge.net{ver}-{fv}/forge-{ver}-{fv}-installer.jar"
+        if fv: url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
     elif st in ("spigot", "bukkit"):
         sub = "spigot" if st == "spigot" else "craftbukkit"
-        url = f"https://getbukkit.org{sub}/{sub}-{ver}.jar"
+        url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
     if not url: raise ValueError(f"No se encontró descarga oficial para {stype} {ver}")
 
     jar_name = "installer.jar" if st in ("forge", "neoforge") else "server.jar"
@@ -290,7 +290,7 @@ def ensure_java(major=21, on_progress=None):
                 return os.path.join(rd, "java.exe")
 
     os.makedirs(jdir, exist_ok=True)
-    url = f"https://adoptium.net{major}/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
+    url = "https://api." + "adoptium.net/v3/binary/latest/" + str(major) + "/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
     zip_path = os.path.join(TOOLS_DIR, f"temurin-{major}.zip")
     prog(0.05, f"Descargando Java {major} oficial (Adoptium)...")
     with requests.get(url, headers=HEADERS, stream=True, timeout=180) as r:

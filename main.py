@@ -1,3 +1,4 @@
+from modern_ui import center_on_parent
 import os, sys, re, json, time, shutil, zipfile, threading, subprocess, webbrowser, ctypes
 from datetime import datetime
 from tkinter import filedialog
@@ -76,7 +77,7 @@ class IgnisClover(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(f"{APP_NAME} v{VER} - Created by {AUTHOR}")
-        self.geometry("1220x770"); self.minsize(860, 580); self.configure(fg_color="#141322")
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight(); ww, wh = min(1240, int(sw * 0.82)), min(780, int(sh * 0.84)); self.geometry(f"{ww}x{wh}+{(sw-ww)//2}+{(sh-wh)//2}"); self.minsize(860, 580); self.configure(fg_color="#141322")
         try:
             self.iconbitmap(_asset("assets/clover.ico"))
             self.wm_iconphoto(True, ImageTk.PhotoImage(file=_asset("assets/app_icon.png")))
@@ -180,6 +181,31 @@ class IgnisClover(ctk.CTk):
         if changed:
             save_servers(self.servers)
 
+    def _open_progress_modal(self, title, subtitle):
+        win = ctk.CTkToplevel(self)
+        win.overrideredirect(True)
+        chroma = "#FF00FF"
+        win.configure(fg_color=chroma)
+        try: win.wm_attributes("-transparentcolor", chroma)
+        except Exception: pass
+        w, h = 470, 215
+        center_on_parent(win, w, h)
+        win.attributes("-topmost", True)
+        win.grab_set()
+        card = ctk.CTkFrame(win, fg_color="#1E1C2E", bg_color=chroma, corner_radius=26, border_width=2, border_color="#9333EA")
+        card.pack(fill="both", expand=True, padx=4, pady=4)
+        ctk.CTkLabel(card, text=title, font=ctk.CTkFont(size=16, weight="bold"), text_color="#F8FAFC").pack(pady=(22, 4))
+        ctk.CTkLabel(card, text=subtitle, font=ctk.CTkFont(size=12), text_color="#C084FC").pack(pady=(0, 14))
+        bar = ctk.CTkProgressBar(card, width=370, height=14, corner_radius=7, fg_color="#28263E", progress_color="#9333EA")
+        bar.set(0.05); bar.pack(pady=6)
+        lbl = ctk.CTkLabel(card, text="5%    Preparando...", font=ctk.CTkFont(size=11, weight="bold"), text_color="#9CA3AF")
+        lbl.pack(pady=(6, 12))
+        def update_ui(pct, msg):
+            self.after(0, lambda pv=pct, ms=msg: (bar.set(max(0.02, min(1.0, pv))), lbl.configure(text=f"{int(pv*100)}%    {ms}")) if win.winfo_exists() else None)
+        def close_ui():
+            self.after(0, lambda: win.destroy() if win.winfo_exists() else None)
+        return update_ui, close_ui
+
     def show_home(self):
         self.srv = None; self.dock_wrap.place_forget(); self.clear_body()
         self.banner.configure(text=f"{APP_NAME}  •  Created by {AUTHOR}", fg_color=P["purp"]); self.lbl_crumb.configure(text="  Inicio")
@@ -224,15 +250,34 @@ class IgnisClover(ctk.CTk):
         dst = os.path.join(DATA_DIR, "servers", slug)
         if os.path.exists(dst):
             dst = f"{dst}-{int(time.time())%1000}"
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copytree(fld, dst, ignore=shutil.ignore_patterns("session.lock"))
-        jars = [f for f in os.listdir(dst) if f.endswith(".jar") and "installer" not in f.lower()]
-        dj = "server.jar" if "server.jar" in jars else (jars[0] if jars else "server.jar")
-        tp = "Arclight" if (os.path.exists(os.path.join(dst, "arclight.conf")) or "arclight" in dj.lower()) else ("Forge" if os.path.exists(os.path.join(dst, "mods")) else "Paper")
-        ns = {"id": str(int(time.time()*1000)), "name": os.path.basename(dst), "path": dst, "type": tp, "mc_version": "1.20.1", "jar": dj, "java": "java", "java_label": "AUTO", "ram": 6, "flags": "-Djline.terminal=jline.UnsupportedTerminal -XX:+UseG1GC"}
-        self.servers.append(ns); save_servers(self.servers)
-        messagebox.showinfo(APP_NAME, f"Servidor importado como instancia independiente en:\n{dst}")
-        self.open_srv(ns)
+        upd_p, cls_p = self._open_progress_modal(f"Importando '{raw_name}'", "Copiando archivos al almacenamiento del host...")
+        def wk_imp():
+            try:
+                all_files = []
+                for rd, _, fls in os.walk(fld):
+                    for fl in fls:
+                        if fl != "session.lock":
+                            all_files.append(os.path.join(rd, fl))
+                os.makedirs(dst, exist_ok=True)
+                total = max(1, len(all_files))
+                for idx, src_f in enumerate(all_files):
+                    rel = os.path.relpath(src_f, fld)
+                    out_f = os.path.join(dst, rel)
+                    os.makedirs(os.path.dirname(out_f), exist_ok=True)
+                    shutil.copy2(src_f, out_f)
+                    if idx % 5 == 0 or idx == total - 1:
+                        upd_p((idx + 1) / total, f"Archivo {idx+1}/{total}: {os.path.basename(rel)[:24]}")
+                jars = [f for f in os.listdir(dst) if f.endswith(".jar") and "installer" not in f.lower()]
+                dj = "server.jar" if "server.jar" in jars else (jars[0] if jars else "server.jar")
+                tp = "Arclight" if (os.path.exists(os.path.join(dst, "arclight.conf")) or "arclight" in dj.lower()) else ("Forge" if os.path.exists(os.path.join(dst, "mods")) else "Paper")
+                ns = {"id": str(int(time.time()*1000)), "name": os.path.basename(dst), "path": dst, "type": tp, "mc_version": "1.20.1", "jar": dj, "java": "java", "java_label": "AUTO", "ram": 6, "flags": "-Djline.terminal=jline.UnsupportedTerminal -XX:+UseG1GC"}
+                self.servers.append(ns); save_servers(self.servers)
+                cls_p()
+                self.after(0, lambda: self.open_srv(ns))
+            except Exception as e:
+                cls_p()
+                err = str(e); self.after(0, lambda: messagebox.showerror(APP_NAME, f"Error al importar servidor: {err}"))
+        threading.Thread(target=wk_imp, daemon=True).start()
 
     def export_srv(self):
         if getattr(self, "running", False):
@@ -288,6 +333,18 @@ class IgnisClover(ctk.CTk):
         if is_linked():
             start_linked_tunnel(on_domain=lambda d: (setattr(self, "playit_ip", d), self.after(0, lambda: self.btn_ip.configure(text=f"> {d}") if hasattr(self, "btn_ip") and self.btn_ip.winfo_exists() else None)))
         ctk.CTkLabel(pill, text=f"{s['type'].lower()}\n{s.get('mc_version','1.20.1')}", text_color=P["mut"], font=ctk.CTkFont(size=11, weight="bold")).grid(row=0, column=1, rowspan=2, padx=(10, 16))
+
+        self.online_players = getattr(self, "online_players", 0)
+        stats_box = ctk.CTkFrame(top, fg_color=P["card"], corner_radius=22, border_width=1, border_color=P["bdr"])
+        stats_box.pack(side="left", expand=True, padx=16, pady=2)
+        self.lbl_cpu = ctk.CTkLabel(stats_box, text="CPU: 0.0%", font=ctk.CTkFont(size=12, weight="bold"), text_color="#38BDF8")
+        self.lbl_cpu.pack(side="left", padx=(18, 12), pady=12)
+        ctk.CTkLabel(stats_box, text="\u2022", text_color=P["bdr"]).pack(side="left")
+        self.lbl_ram_live = ctk.CTkLabel(stats_box, text=f"RAM: 0.00 / {s.get('ram', 6)} GB", font=ctk.CTkFont(size=12, weight="bold"), text_color="#C084FC")
+        self.lbl_ram_live.pack(side="left", padx=12, pady=12)
+        ctk.CTkLabel(stats_box, text="\u2022", text_color=P["bdr"]).pack(side="left")
+        self.lbl_players = ctk.CTkLabel(stats_box, text=f"Jugadores: {self.online_players}", font=ctk.CTkFont(size=12, weight="bold"), text_color="#34D399")
+        self.lbl_players.pack(side="left", padx=(12, 18), pady=12)
 
         top_actions = ctk.CTkFrame(top, fg_color="transparent"); top_actions.pack(side="right", pady=6)
         def toggle_power():
@@ -415,6 +472,10 @@ class IgnisClover(ctk.CTk):
     def log(self, line):
         clean = str(line).rstrip("\r\n")
         if not clean: return
+        if "joined the game" in clean:
+            self.online_players = getattr(self, "online_players", 0) + 1
+        elif "left the game" in clean:
+            self.online_players = max(0, getattr(self, "online_players", 0) - 1)
         if not hasattr(self, "console_logs"): self.console_logs = []
         lvl = self._classify_log(clean); self.console_logs.append((lvl, clean))
         if len(self.console_logs) > 1500: self.console_logs = self.console_logs[-1200:]
@@ -422,7 +483,27 @@ class IgnisClover(ctk.CTk):
         if hasattr(self, "txt_console") and self.txt_console.winfo_exists() and (flt == "ALL" or flt == lvl):
             self.txt_console.configure(state="normal"); self._insert_colored_line(lvl, clean); self.txt_console.see("end"); self.txt_console.configure(state="disabled")
 
+    def _update_telemetry(self):
+        if not hasattr(self, "lbl_cpu") or not self.lbl_cpu.winfo_exists():
+            return
+        ram_max = int(self.srv.get("ram", 6)) if getattr(self, "srv", None) else 6
+        cpu_pct, ram_gb = 0.0, 0.0
+        try:
+            import psutil
+            if getattr(self, "running", False) and getattr(self, "proc", None) and self.proc.poll() is None:
+                pr = psutil.Process(self.proc.pid)
+                cpu_pct = min(100.0, pr.cpu_percent(interval=None) / max(1, psutil.cpu_count() or 1))
+                ram_gb = pr.memory_info().rss / (1024 ** 3)
+            else:
+                self.online_players = 0
+        except Exception:
+            pass
+        self.lbl_cpu.configure(text=f"CPU: {cpu_pct:.1f}%")
+        self.lbl_ram_live.configure(text=f"RAM: {ram_gb:.2f} / {ram_max} GB")
+        self.lbl_players.configure(text=f"Jugadores: {getattr(self, 'online_players', 0)}")
+
     def tick(self):
+        self._update_telemetry()
         if getattr(self, "running", False) and getattr(self, "srv", None) and self.srv.get("auto_bkp"):
             mins_map = {"Cada 30 minutos": 30, "Cada 1 hora": 60, "Cada 3 horas": 180, "Cada 6 horas": 360}
             iv = self.srv.get("auto_bkp_interval", "Cada 1 hora")
@@ -461,9 +542,21 @@ class IgnisClover(ctk.CTk):
         j_maj = int(jlbl.split()[1]) if jlbl.startswith("JAVA ") and jlbl.split()[1].isdigit() else required_java_for_mc(s.get("mc_version", "1.20.1"))
         java_bin = s.get("java", "")
         if not java_bin or java_bin == "java" or not os.path.isfile(java_bin) or f"java-{j_maj}" not in java_bin:
-            self.log(f"[IgnisClover] Verificando Java {j_maj} para Minecraft {s.get('mc_version', '1.20.1')}...")
-            java_bin = ensure_java(j_maj, on_progress=lambda p, msg: self.after(0, lambda m=msg: self.log(f"[Java {j_maj}] {m}")) if int(p*100) in (5, 35, 70, 100) else None)
-            s["java"] = java_bin; save_servers(self.servers)
+            self.log(f"[IgnisClover] Descargando Java {j_maj} para Minecraft {s.get('mc_version', '1.20.1')}...")
+            upd_j, cls_j = self._open_progress_modal(f"Instalando Java {j_maj}", f"Requerido para Minecraft {s.get('mc_version', '1.20.1')}")
+            def _dl_java_and_boot():
+                try:
+                    jb = ensure_java(j_maj, on_progress=upd_j)
+                    s["java"] = jb; save_servers(self.servers)
+                    cls_j()
+                    self._starting = False
+                    self.after(150, self.start_srv)
+                except Exception as ex:
+                    cls_j()
+                    self._starting = False
+                    err = str(ex); self.after(0, lambda: (self.log(f"[ERROR] Java {j_maj}: {err}"), messagebox.showerror(APP_NAME, f"Error descargando Java {j_maj}: {err}")))
+            threading.Thread(target=_dl_java_and_boot, daemon=True).start()
+            return
         cmd = [java_bin, f"-Xmx{ram}G", f"-Xms{max(1, ram//2)}G"] + flags + ["-jar", os.path.basename(jar), "nogui"]
         self.running = True; self._starting = False; self._last_auto_bkp = time.time()
         self.log(f"[IgnisClover] Iniciando '{s['name']}' ({ram} GB RAM)...")

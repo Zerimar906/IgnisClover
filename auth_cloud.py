@@ -1,3 +1,4 @@
+from modern_ui import center_on_parent
 import os, json, time, zipfile, threading, webbrowser, requests
 import customtkinter as ctk
 from core import APP_NAME, DATA_DIR, save_servers, required_java_for_mc, ensure_java
@@ -45,7 +46,7 @@ def open_account_modal(app, current_srv=None, on_auth_change=None):
     try: win.wm_attributes("-transparentcolor", chroma)
     except Exception: pass
     w, h = 620, 480
-    win.geometry(f"{w}x{h}+{(win.winfo_screenwidth()-w)//2}+{(win.winfo_screenheight()-h)//2}")
+    center_on_parent(win, w, h)
     win.attributes("-topmost", True)
     win.grab_set()
     card = ctk.CTkFrame(win, fg_color="#1E1C2E", bg_color=chroma, corner_radius=26, border_width=2, border_color="#9333EA")

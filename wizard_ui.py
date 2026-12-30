@@ -1,3 +1,4 @@
+from modern_ui import center_on_parent
 import os, sys, json, time, threading, requests, zipfile
 import customtkinter as ctk
 from tkinter import filedialog
@@ -16,7 +17,7 @@ def _frameless_modal(app, w, h, border="#9333EA"):
     win.configure(fg_color=chroma)
     try: win.wm_attributes("-transparentcolor", chroma)
     except Exception: pass
-    win.geometry(f"{w}x{h}+{(win.winfo_screenwidth()-w)//2}+{(win.winfo_screenheight()-h)//2}")
+    center_on_parent(win, w, h)
     win.attributes("-topmost", True)
     win.grab_set()
     card = ctk.CTkFrame(win, fg_color="#1E1C2E", bg_color=chroma, corner_radius=26, border_width=2, border_color=border)

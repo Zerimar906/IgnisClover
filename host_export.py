@@ -1,4 +1,5 @@
-﻿import os, re, shutil, zipfile, threading, webbrowser, requests
+from modern_ui import center_on_parent
+import os, re, shutil, zipfile, threading, webbrowser, requests
 from io import BytesIO
 from urllib.parse import urljoin
 from PIL import Image
@@ -52,7 +53,7 @@ def open_host_exporter(app, srv):
     try: win.wm_attributes("-transparentcolor", chroma)
     except Exception: pass
     w, h = 650, 515
-    win.geometry(f"{w}x{h}+{(win.winfo_screenwidth()-w)//2}+{(win.winfo_screenheight()-h)//2}")
+    center_on_parent(win, w, h)
     win.attributes("-topmost", True)
     win.grab_set()
 

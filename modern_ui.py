@@ -99,6 +99,22 @@ import os
 import customtkinter as ctk
 from PIL import Image
 
+def center_on_parent(win, w, h):
+    try:
+        win.update_idletasks()
+        p = win.master
+        if p is not None and p.winfo_exists() and p.winfo_width() > 100:
+            px, py = p.winfo_rootx(), p.winfo_rooty()
+            pw, ph = p.winfo_width(), p.winfo_height()
+            x = px + (pw - w) // 2
+            y = py + (ph - h) // 2
+        else:
+            x = (win.winfo_screenwidth() - w) // 2
+            y = (win.winfo_screenheight() - h) // 2
+        win.geometry(f"{w}x{h}+{max(0, x)}+{max(0, y)}")
+    except Exception:
+        pass
+
 class ModernDialog(ctk.CTkToplevel):
     def __init__(self, title, message, kind="info", buttons=("ACEPTAR",)):
         super().__init__()
@@ -117,7 +133,7 @@ class ModernDialog(ctk.CTkToplevel):
         w = 560
         h = max(255, min(390, 155 + lines * 24))
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
-        self.geometry(f"{w}x{h}+{(sw-w)//2}+{(sh-h)//2}")
+        center_on_parent(self, w, h)
 
         accent = "#DC2626" if kind in ("error", "warn") else "#9333EA"
         card = ctk.CTkFrame(self, fg_color="#171624", bg_color=chroma, corner_radius=26, border_width=2, border_color=accent)
