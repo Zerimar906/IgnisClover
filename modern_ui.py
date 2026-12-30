@@ -113,7 +113,9 @@ class ModernDialog(ctk.CTkToplevel):
         self.attributes("-topmost", True)
         self.grab_set()
 
-        w, h = 500, 240
+        lines = sum(max(1, (len(ln) // 46) + 1) for ln in message.splitlines())
+        w = 560
+        h = max(255, min(390, 155 + lines * 24))
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         self.geometry(f"{w}x{h}+{(sw-w)//2}+{(sh-h)//2}")
 
@@ -127,7 +129,7 @@ class ModernDialog(ctk.CTkToplevel):
         ctk.CTkLabel(hdr, text=badge_txt, width=36, height=36, corner_radius=18, fg_color=accent, text_color="#FFFFFF", font=ctk.CTkFont(size=14, weight="bold")).pack(side="left")
         ctk.CTkLabel(hdr, text=f"  {title}", font=ctk.CTkFont(size=15, weight="bold"), text_color="#F8FAFC").pack(side="left")
 
-        ctk.CTkLabel(card, text=message, font=ctk.CTkFont(size=13), text_color="#E5E7EB", wraplength=430, justify="center").pack(fill="both", expand=True, padx=20, pady=(4, 10))
+        ctk.CTkLabel(card, text=message, font=ctk.CTkFont(size=13), text_color="#E5E7EB", wraplength=480, justify="center").pack(fill="both", expand=True, padx=20, pady=(4, 10))
 
         brow = ctk.CTkFrame(card, fg_color="transparent")
         brow.pack(pady=(0, 16))

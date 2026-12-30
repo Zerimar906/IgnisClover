@@ -29,3 +29,6 @@ Name: "{autodesktop}\IgnisClover"; Filename: "{app}\IgnisClover.exe"; Tasks: des
 
 [Run]
 Filename: "{app}\IgnisClover.exe"; Description: "{cm:LaunchProgram,IgnisClover}"; Flags: nowait postinstall skipifsilent
+
+; Nota: Los servidores y mundos en {userappdata}\IgnisCloverHost se conservan intactos al desinstalar o actualizar.
+

@@ -16,7 +16,7 @@ ctk.set_appearance_mode("dark")
 ctk.set_widget_scaling(1.30)
 ctk.set_window_scaling(1.0)
 
-from core import APP_NAME, VER, AUTHOR, DATA_DIR, load_servers, save_servers, get_uuid
+from core import APP_NAME, VER, AUTHOR, DATA_DIR, load_servers, save_servers, get_uuid, get_core_versions, install_core, required_java_for_mc, ensure_java
 from modern_ui import ModernDropdown, messagebox
 from audio_fx import SFX
 from playit_mgr import open_playit_wizard, is_linked, start_linked_tunnel, get_saved_domain
@@ -83,12 +83,13 @@ class IgnisClover(ctk.CTk):
         except Exception: pass
 
         self.servers = load_servers(); self.srv = None
+        self._ensure_host_isolation()
         self.proc = None; self.playit_ip = None
         self.running = False; self._starting = False; self.acl_mode = "OPERADORES"
 
         names = ["home","back","console","backups","acl","addons","plugins","settings","play","restart","stop","folder","download","import","trash"]
         self.ico = {n: ctk.CTkImage(Image.open(_asset(f"assets/{n}.png")), size=(20, 20)) for n in names}
-        self.ico_big = {n: ctk.CTkImage(Image.open(_asset(f"assets/{n}.png")), size=(25, 25)) for n in names}
+        self.ico_big = {n: ctk.CTkImage(Image.open(_asset(f"assets/{n}.png")), size=(28, 28)) for n in names}
         self.clover_frames = [ctk.CTkImage(Image.open(_asset(f"assets/clover_{i}.png")), size=(62, 62)) for i in range(28)]
 
         self.banner = ctk.CTkLabel(self, text=f"{APP_NAME}  •  Created by {AUTHOR}", height=28, fg_color=P["red"], text_color="#FFFFFF", font=ctk.CTkFont(size=13, weight="bold"))
@@ -105,7 +106,7 @@ class IgnisClover(ctk.CTk):
         self.dock.pack(pady=4)
         self.dock_btns = {}
         for key, ic in [("home","back"), ("console","console"), ("backups","backups"), ("acl","acl"), ("addons","addons"), ("plugins","plugins"), ("scripts","folder"), ("settings","settings")]:
-            b = ctk.CTkButton(self.dock, text="", image=self.ico[ic], width=42, height=36, corner_radius=18, fg_color="transparent", hover_color=P["elev"], command=lambda k=key: self.nav(k))
+            b = ctk.CTkButton(self.dock, text="", image=self.ico[ic], width=46, height=40, corner_radius=20, fg_color=P["card"], hover_color=P["purp"], border_width=1, border_color=P["bdr"], command=lambda k=key: self.nav(k))
             b.pack(side="left", padx=4, pady=4); self.dock_btns[key] = b; self.bind_zoom(b)
 
         self.lbl_crumb = ctk.CTkButton(self.footer, text="  Inicio", image=self.ico["home"], compound="left", height=28, corner_radius=14, fg_color="transparent", hover_color=P["elev"], text_color=P["mut"], font=ctk.CTkFont(size=13, weight="bold"), command=lambda: self.nav("home"))
@@ -142,11 +143,11 @@ class IgnisClover(ctk.CTk):
         def on_in(e):
             if not btn.winfo_exists(): return
             if key: btn.configure(image=self.ico_big[key])
-            if base_col != "transparent": btn.configure(fg_color=P["red_l"] if base_col==P["red"] else P["purp_l"])
+            btn.configure(fg_color=P["red_l"] if base_col==P["red"] else P["purp_l"], border_color="#C084FC")
         def on_out(e):
             if not btn.winfo_exists(): return
             if key: btn.configure(image=self.ico[key])
-            if base_col != "transparent": btn.configure(fg_color=base_col)
+            btn.configure(fg_color=base_col, border_color=P["bdr"])
         btn.bind("<Enter>", on_in); btn.bind("<Leave>", on_out)
 
     def clear_body(self):
@@ -157,11 +158,37 @@ class IgnisClover(ctk.CTk):
             self.clover_lbl.configure(image=self.clover_frames[step])
             self.after(45, lambda: self.animate_clover(step + 1))
 
+    def _ensure_host_isolation(self):
+        base_srv_dir = os.path.join(DATA_DIR, "servers")
+        os.makedirs(base_srv_dir, exist_ok=True)
+        changed = False
+        for srv in self.servers:
+            cur_p = os.path.abspath(srv.get("path", ""))
+            if not cur_p or not os.path.isdir(cur_p):
+                continue
+            if os.path.commonpath([cur_p, os.path.abspath(base_srv_dir)]) != os.path.abspath(base_srv_dir):
+                slug = re.sub(r"[^a-zA-Z0-9_-]", "-", srv.get("name", "server")).strip("-") or f"srv-{int(time.time())}"
+                dst = os.path.join(base_srv_dir, slug)
+                if os.path.exists(dst):
+                    dst = f"{dst}-{int(time.time())%1000}"
+                try:
+                    shutil.copytree(cur_p, dst, ignore=shutil.ignore_patterns("session.lock"))
+                    srv["path"] = dst
+                    changed = True
+                except Exception:
+                    pass
+        if changed:
+            save_servers(self.servers)
+
     def show_home(self):
         self.srv = None; self.dock_wrap.place_forget(); self.clear_body()
         self.banner.configure(text=f"{APP_NAME}  •  Created by {AUTHOR}", fg_color=P["purp"]); self.lbl_crumb.configure(text="  Inicio")
         float_win = ctk.CTkFrame(self.body, fg_color="#1A182B", bg_color=P["bg"], corner_radius=28, border_width=2, border_color="#6E11B0")
         float_win.place(relx=0.5, rely=0.5, anchor="center")
+        from auth_cloud import get_session, open_account_modal
+        sess = get_session()
+        acc_lbl = f"  @{sess['user']}  •  Conectado" if sess else "  INICIAR SESIÓN"
+        ctk.CTkButton(self.body, text=acc_lbl, image=self.ico["acl"], compound="left", height=36, corner_radius=18, fg_color="#6E11B0" if sess else "#242238", hover_color="#9333EA", border_width=1, border_color="#3E3B5E", font=ctk.CTkFont(size=12, weight="bold"), command=lambda: open_account_modal(self, None, self.show_home)).place(relx=0.98, rely=0.03, anchor="ne")
         box = ctk.CTkFrame(float_win, fg_color="transparent"); box.pack(padx=44, pady=28)
         trow = ctk.CTkFrame(box, fg_color="transparent"); trow.pack(pady=(0, 4))
         ico_path = _asset("assets/app_icon_shadow.png") if os.path.isfile(_asset("assets/app_icon_shadow.png")) else _asset("assets/app_icon.png")
@@ -177,6 +204,7 @@ class IgnisClover(ctk.CTk):
         for txt, ic, col, cmd in [
             ("   CREAR UN NUEVO SERVIDOR", "addons", P["purp"], lambda: run_wizard_home(self)),
             ("   IMPORTAR SERVIDOR EXISTENTE", "folder", "#242238", self.import_srv),
+            ("   MI CUENTA / SERVIDORES EN LA NUBE", "backups", "#242238", lambda: __import__("auth_cloud").open_account_modal(self, None, self.show_home)),
             ("   CONFIGURACIÓN GLOBAL", "settings", "#242238", lambda: render_global_settings(self)),
             ("   SALIR", "stop", P["red"], self.on_close)
         ]:
@@ -189,25 +217,51 @@ class IgnisClover(ctk.CTk):
                 ctk.CTkButton(sc, text=f"  {srv['name']}   •   {srv['type']} {srv.get('mc_version', '1.20.1')}", width=410, height=42, corner_radius=21, fg_color="#242238", hover_color=P["purp"], border_width=1, border_color="#3E3B5E", font=ctk.CTkFont(size=13, weight="bold"), command=lambda x=srv: self.open_srv(x)).pack(pady=3)
 
     def import_srv(self):
-        fld = filedialog.askdirectory(title="Selecciona la carpeta de tu servidor")
+        fld = filedialog.askdirectory(title="Selecciona la carpeta del servidor a importar")
         if not fld: return
-        jars = [f for f in os.listdir(fld) if f.endswith(".jar")]
+        raw_name = os.path.basename(fld.rstrip("\\/")) or f"server-{int(time.time())}"
+        slug = re.sub(r"[^a-zA-Z0-9_-]", "-", raw_name).strip("-") or f"srv-{int(time.time())}"
+        dst = os.path.join(DATA_DIR, "servers", slug)
+        if os.path.exists(dst):
+            dst = f"{dst}-{int(time.time())%1000}"
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copytree(fld, dst, ignore=shutil.ignore_patterns("session.lock"))
+        jars = [f for f in os.listdir(dst) if f.endswith(".jar") and "installer" not in f.lower()]
         dj = "server.jar" if "server.jar" in jars else (jars[0] if jars else "server.jar")
-        tp = "Arclight" if (os.path.exists(os.path.join(fld, "arclight.conf")) or "arclight" in dj.lower()) else ("Forge" if os.path.exists(os.path.join(fld, "mods")) else "Paper")
-        ns = {"id": str(int(time.time()*1000)), "name": os.path.basename(fld), "path": fld, "type": tp, "mc_version": "1.20.1", "jar": dj, "java": "java", "ram": 6, "flags": "-Djline.terminal=jline.UnsupportedTerminal -XX:+UseG1GC"}
-        self.servers.append(ns); save_servers(self.servers); self.open_srv(ns)
+        tp = "Arclight" if (os.path.exists(os.path.join(dst, "arclight.conf")) or "arclight" in dj.lower()) else ("Forge" if os.path.exists(os.path.join(dst, "mods")) else "Paper")
+        ns = {"id": str(int(time.time()*1000)), "name": os.path.basename(dst), "path": dst, "type": tp, "mc_version": "1.20.1", "jar": dj, "java": "java", "java_label": "AUTO", "ram": 6, "flags": "-Djline.terminal=jline.UnsupportedTerminal -XX:+UseG1GC"}
+        self.servers.append(ns); save_servers(self.servers)
+        messagebox.showinfo(APP_NAME, f"Servidor importado como instancia independiente en:\n{dst}")
+        self.open_srv(ns)
+
+    def export_srv(self):
+        if getattr(self, "running", False):
+            messagebox.showwarning(APP_NAME, "Det\u00e9n el servidor antes de exportarlo a un hosting.")
+            return
+        from host_export import open_host_exporter
+        open_host_exporter(self, self.srv)
 
     def open_srv(self, srv):
-        if self.running and self.srv and self.srv["id"] != srv["id"]: messagebox.showwarning(APP_NAME, "Detén el servidor actual antes de cambiar."); return
-        self.srv = srv; self.dock_wrap.place(in_=self.footer, relx=0.5, rely=0.5, anchor="center"); self.dock_wrap.lift(); self.nav("console")
-        if srv.get("auto_start") and not self.running: self.after(400, self.start_srv)
+        if self.running and self.srv and self.srv["id"] != srv["id"]:
+            messagebox.showwarning(APP_NAME, "Det?n el servidor actual antes de cambiar.")
+            return
+        self.srv = srv
+        self.dock_wrap.place(in_=self.footer, relx=0.5, rely=0.5, anchor="center")
+        self.dock_wrap.lift()
+        self.nav("console")
+        if srv.get("auto_start") and not self.running:
+            self.after(400, self.start_srv)
 
     def nav(self, key):
         if getattr(self, "console_expanded", False):
-            self.console_expanded = False; self.banner.pack(side="top", fill="x", before=self.body)
+            self.console_expanded = False
+            self.banner.pack(side="top", fill="x", before=self.body)
         if key == "home":
-            if self.running: messagebox.showwarning(APP_NAME, "Detén el servidor antes de volver al inicio."); return
-            self.show_home(); return
+            if self.running:
+                messagebox.showwarning(APP_NAME, "Det?n el servidor antes de volver al inicio.")
+                return
+            self.show_home()
+            return
         if key == "console": self.view_console()
         elif key == "backups": self.view_backups()
         elif key == "acl": self.view_acl()
@@ -217,6 +271,7 @@ class IgnisClover(ctk.CTk):
             from scripts_dp_ui import render_scripts_datapacks
             render_scripts_datapacks(self)
         elif key == "settings": self.view_settings()
+
     def view_console(self):
         self.clear_body(); s = self.srv
         self.banner.configure(text=f"Consola en vivo: '{s['name']}'", fg_color=P["purp"])
@@ -230,6 +285,8 @@ class IgnisClover(ctk.CTk):
         ctk.CTkLabel(pill, text=f"  {s['name']}", font=ctk.CTkFont(size=14, weight="bold")).grid(row=0, column=0, padx=(16, 18), pady=(6, 0), sticky="w")
         self.btn_ip = ctk.CTkButton(pill, text=f"> {(self.playit_ip or get_saved_domain() or 'localhost:25565')}", height=20, fg_color="transparent", hover_color=P["elev"], text_color="#C084FC", font=ctk.CTkFont(size=11, weight="bold"), command=self.copy_ip)
         self.btn_ip.grid(row=1, column=0, padx=(12, 18), pady=(0, 6), sticky="w")
+        if is_linked():
+            start_linked_tunnel(on_domain=lambda d: (setattr(self, "playit_ip", d), self.after(0, lambda: self.btn_ip.configure(text=f"> {d}") if hasattr(self, "btn_ip") and self.btn_ip.winfo_exists() else None)))
         ctk.CTkLabel(pill, text=f"{s['type'].lower()}\n{s.get('mc_version','1.20.1')}", text_color=P["mut"], font=ctk.CTkFont(size=11, weight="bold")).grid(row=0, column=1, rowspan=2, padx=(10, 16))
 
         top_actions = ctk.CTkFrame(top, fg_color="transparent"); top_actions.pack(side="right", pady=6)
@@ -399,7 +456,14 @@ class IgnisClover(ctk.CTk):
         s = self.srv; jar = os.path.join(s["path"], s.get("jar", "server.jar"))
         if not os.path.isfile(jar): self._starting = False; messagebox.showerror(APP_NAME, f"No se encontró {s.get('jar', 'server.jar')}."); return
         with open(os.path.join(s["path"], "eula.txt"), "w", encoding="utf-8") as f: f.write("eula=true\n")
-        ram = int(s.get("ram", 4)) or 4; flags = [x for x in s.get("flags", "").split() if x]; java_bin = s.get("java", "java") or "java"
+        ram = int(s.get("ram", 4)) or 4; flags = [x for x in s.get("flags", "").split() if x]
+        jlbl = s.get("java_label", "AUTO")
+        j_maj = int(jlbl.split()[1]) if jlbl.startswith("JAVA ") and jlbl.split()[1].isdigit() else required_java_for_mc(s.get("mc_version", "1.20.1"))
+        java_bin = s.get("java", "")
+        if not java_bin or java_bin == "java" or not os.path.isfile(java_bin) or f"java-{j_maj}" not in java_bin:
+            self.log(f"[IgnisClover] Verificando Java {j_maj} para Minecraft {s.get('mc_version', '1.20.1')}...")
+            java_bin = ensure_java(j_maj, on_progress=lambda p, msg: self.after(0, lambda m=msg: self.log(f"[Java {j_maj}] {m}")) if int(p*100) in (5, 35, 70, 100) else None)
+            s["java"] = java_bin; save_servers(self.servers)
         cmd = [java_bin, f"-Xmx{ram}G", f"-Xms{max(1, ram//2)}G"] + flags + ["-jar", os.path.basename(jar), "nogui"]
         self.running = True; self._starting = False; self._last_auto_bkp = time.time()
         self.log(f"[IgnisClover] Iniciando '{s['name']}' ({ram} GB RAM)...")
@@ -415,7 +479,9 @@ class IgnisClover(ctk.CTk):
         threading.Thread(target=reader, daemon=True).start()
 
     def stop_srv(self):
-        if getattr(self, "srv", None) and self.srv.get("auto_bkp") and self.srv.get("auto_bkp_interval") == "Al detener el servidor": self.mk_bkp(silent=True)
+        if getattr(self, "srv", None):
+            if self.srv.get("auto_bkp") and self.srv.get("auto_bkp_interval") == "Al detener el servidor": self.mk_bkp(silent=True)
+            __import__("auth_cloud").auto_sync_to_cloud(self.srv, on_log=lambda msg: self.after(0, lambda m=msg: self.log(m)))
         if getattr(self, "proc", None) and self.proc.poll() is None: self.log("[IgnisClover] Deteniendo servidor..."); self.send_raw("stop")
 
     def restart_srv(self):
@@ -575,6 +641,8 @@ class IgnisClover(ctk.CTk):
         ctk.CTkLabel(c4, text="instancia", text_color=P["mut"], font=ctk.CTkFont(size=13, slant="italic")).pack(pady=(8, 4))
         en = ctk.CTkEntry(c4, width=410, height=42, corner_radius=17, fg_color=P["elev"], border_width=1, border_color=P["bdr"], justify="center"); en.insert(0, s["name"]); en.pack(pady=4)
         ctk.CTkButton(c4, text="MODIFICAR EL ARCHIVO DE MUNDO", width=410, height=44, corner_radius=18, fg_color=P["elev"], hover_color=P["purp"], border_width=1, border_color=P["bdr"], font=ctk.CTkFont(size=13, weight="bold"), command=lambda: WorldManagerDialog(self, s)).pack(pady=4)
+        ctk.CTkButton(c4, text="EXPORTAR PARA HOST (.ZIP / CARPETA)", width=410, height=44, corner_radius=18, fg_color=P["elev"], hover_color=P["purp"], border_width=1, border_color=P["bdr"], font=ctk.CTkFont(size=13, weight="bold"), command=self.export_srv).pack(pady=4)
+        ctk.CTkButton(c4, text="GUARDAR / CONTINUAR EN MI CUENTA", width=410, height=44, corner_radius=18, fg_color=P["elev"], hover_color=P["purp"], border_width=1, border_color=P["bdr"], font=ctk.CTkFont(size=13, weight="bold"), command=lambda: __import__("auth_cloud").open_account_modal(self, s, None)).pack(pady=4)
         def save_all():
             s["name"] = en.get().strip() or s["name"]; s["auto_start"] = bool(sw_auto.get()); s["auto_update"] = bool(sw_upd.get())
             s["geyser"] = bool(sw_geyser.get()) if geyser_ok else False; s["ram"] = int(sl_ram.get()) or 6
@@ -586,6 +654,45 @@ class IgnisClover(ctk.CTk):
         brow = ctk.CTkFrame(c4, fg_color="transparent"); brow.pack(pady=(4, 12))
         ctk.CTkButton(brow, text="GUARDAR", width=198, height=42, corner_radius=17, fg_color=P["purp"], hover_color=P["purp_l"], font=ctk.CTkFont(size=13, weight="bold"), command=save_all).pack(side="left", padx=4)
         ctk.CTkButton(brow, text="ELIMINAR SERVIDOR", width=202, height=42, corner_radius=17, fg_color=P["red"], hover_color=P["red_l"], font=ctk.CTkFont(size=13, weight="bold"), command=self.del_srv).pack(side="left", padx=4)
+
+    def update_server_mc(self, btn=None):
+        if getattr(self, "running", False):
+            messagebox.showwarning(APP_NAME, "Deten el servidor antes de actualizar Minecraft.")
+            return
+        s = self.srv
+        stype = s.get("type", "Paper")
+        cur_v = s.get("mc_version", "1.20.1")
+        if btn and btn.winfo_exists():
+            btn.configure(text="BUSCANDO ULTIMA VERSION...", state="disabled")
+        def wk():
+            try:
+                vers = get_core_versions(stype, include_snapshots=False)
+                latest = vers[0] if vers else cur_v
+                def ask():
+                    if btn and btn.winfo_exists():
+                        btn.configure(text=f"ACTUALIZAR MINECRAFT ({cur_v})", state="normal")
+                    if latest == cur_v:
+                        messagebox.showinfo(APP_NAME, f"Tu servidor ({stype}) ya esta en la ultima version oficial: {cur_v}.")
+                        return
+                    if messagebox.askyesno(APP_NAME, f"Nueva version de Minecraft disponible para {stype}!\n\nVersion actual: {cur_v}\nUltima version: {latest}\n\nDeseas actualizar server.jar ahora?"):
+                        if btn and btn.winfo_exists():
+                            btn.configure(text=f"INSTALANDO {latest}...", state="disabled")
+                        def dl_wk():
+                            try:
+                                install_core(stype, latest, s["path"])
+                                s["mc_version"] = latest
+                                s["jar"] = "server.jar"
+                                save_servers(self.servers)
+                                self.after(0, lambda: (messagebox.showinfo(APP_NAME, f"Servidor actualizado correctamente a {stype} {latest}!"), self.view_settings()))
+                            except Exception as ex:
+                                err = str(ex)
+                                self.after(0, lambda: (messagebox.showerror(APP_NAME, f"Error al actualizar: {err}"), self.view_settings()))
+                        threading.Thread(target=dl_wk, daemon=True).start()
+                self.after(0, ask)
+            except Exception as e:
+                err = str(e)
+                self.after(0, lambda: (btn.configure(text=f"ACTUALIZAR MINECRAFT ({cur_v})", state="normal") if btn and btn.winfo_exists() else None, messagebox.showerror(APP_NAME, f"Error consultando versiones: {err}")))
+        threading.Thread(target=wk, daemon=True).start()
 
     def del_srv(self):
         if self.running: return

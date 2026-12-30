@@ -1,11 +1,18 @@
-﻿import os, re, json, shutil, hashlib, subprocess, requests
+import os, re, json, shutil, hashlib, subprocess, requests
 from io import BytesIO
 from PIL import Image
 
 APP_NAME = "IgnisClover"
 VER = APP_VERSION = "12.0.0"
 AUTHOR = "Zerimar_906"
-DATA_DIR = os.path.join(os.path.expanduser("~"), ".ignisclover")
+_APPDATA = os.environ.get("APPDATA") or os.path.expanduser("~")
+DATA_DIR = os.path.join(_APPDATA, "IgnisCloverHost")
+_LEGACY_DIR = os.path.join(os.path.expanduser("~"), ".ignisclover")
+if os.path.isdir(_LEGACY_DIR) and not os.path.exists(DATA_DIR):
+    try:
+        shutil.copytree(_LEGACY_DIR, DATA_DIR, ignore=shutil.ignore_patterns("session.lock"))
+    except Exception:
+        pass
 SERVERS_FILE = os.path.join(DATA_DIR, "servers.json")
 TOOLS_DIR = os.path.join(DATA_DIR, "tools")
 ICONS_DIR = os.path.join(DATA_DIR, "icons_cache")
@@ -17,11 +24,29 @@ MR_HOST, CF_HOST = "https://modrinth.com", "https://curseforge.com"
 CF_KEY = "$2a$10$bL4bIL5pUWqfcO7KQtnMReakwtfHbNKh6v1uTpKlzhwoueEJQnPnm"
 
 def load_servers():
+    srvs = []
     if os.path.isfile(SERVERS_FILE):
         try:
-            with open(SERVERS_FILE, "r", encoding="utf-8") as f: return json.load(f)
-        except Exception: return []
-    return []
+            with open(SERVERS_FILE, "r", encoding="utf-8") as f:
+                srvs = json.load(f)
+        except Exception:
+            srvs = []
+    # Auto-recuperar carpetas de servidores en DATA_DIR/servers aunque se haya reinstalado la app
+    srv_root = os.path.join(DATA_DIR, "servers")
+    os.makedirs(srv_root, exist_ok=True)
+    known_paths = {os.path.abspath(x.get("path", "")) for x in srvs if x.get("path")}
+    recovered = False
+    for entry in sorted(os.listdir(srv_root)):
+        full = os.path.abspath(os.path.join(srv_root, entry))
+        if os.path.isdir(full) and full not in known_paths:
+            jars = [f for f in os.listdir(full) if f.endswith(".jar") and "installer" not in f.lower()]
+            dj = "server.jar" if "server.jar" in jars else (jars[0] if jars else "server.jar")
+            tp = "Arclight" if os.path.isfile(os.path.join(full, "arclight.conf")) else ("Forge" if os.path.isdir(os.path.join(full, "mods")) else "Paper")
+            srvs.append({"id": f"rec-{entry}", "name": entry, "path": full, "type": tp, "mc_version": "1.20.1", "jar": dj, "java": "java", "java_label": "AUTO", "ram": 6, "flags": "-Djline.terminal=jline.UnsupportedTerminal -XX:+UseG1GC"})
+            recovered = True
+    if recovered:
+        save_servers(srvs)
+    return srvs
 
 def save_servers(data):
     with open(SERVERS_FILE, "w", encoding="utf-8") as f: json.dump(data, f, indent=2, ensure_ascii=False)
@@ -237,3 +262,57 @@ def get_playit_exe():
             for ch in r.iter_content(65536):
                 if ch: f.write(ch)
     return exe
+import zipfile
+
+def required_java_for_mc(mc_ver):
+    parts = [int(x) for x in re.findall(r"\d+", str(mc_ver))]
+    if not parts:
+        return 21
+    if parts[0] >= 26:
+        return 21
+    if parts[0] == 1 and len(parts) >= 2:
+        minor = parts[1]
+        patch = parts[2] if len(parts) >= 3 else 0
+        if minor <= 16:
+            return 8
+        if minor <= 19 or (minor == 20 and patch <= 4):
+            return 17
+    return 21
+
+def ensure_java(major=21, on_progress=None):
+    def prog(pct, msg):
+        if on_progress:
+            on_progress(pct, msg)
+    jdir = os.path.join(TOOLS_DIR, "java", f"java-{major}")
+    if os.path.isdir(jdir):
+        for rd, _, fls in os.walk(jdir):
+            if "java.exe" in fls:
+                return os.path.join(rd, "java.exe")
+
+    os.makedirs(jdir, exist_ok=True)
+    url = f"https://adoptium.net{major}/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
+    zip_path = os.path.join(TOOLS_DIR, f"temurin-{major}.zip")
+    prog(0.05, f"Descargando Java {major} oficial (Adoptium)...")
+    with requests.get(url, headers=HEADERS, stream=True, timeout=180) as r:
+        r.raise_for_status()
+        tot = int(r.headers.get("content-length", 0))
+        got = 0
+        with open(zip_path, "wb") as f:
+            for ch in r.iter_content(65536):
+                if ch:
+                    f.write(ch)
+                    got += len(ch)
+                    if tot > 0:
+                        prog(0.05 + 0.75 * (got / tot), f"Descargando Java {major}: {got/(1024*1024):.1f} / {tot/(1024*1024):.1f} MB")
+    prog(0.85, f"Extrayendo Java {major} portátil...")
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        zf.extractall(jdir)
+    try:
+        os.remove(zip_path)
+    except Exception:
+        pass
+    for rd, _, fls in os.walk(jdir):
+        if "java.exe" in fls:
+            prog(1.0, f"Java {major} listo!")
+            return os.path.join(rd, "java.exe")
+    return "java"

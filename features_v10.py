@@ -1,4 +1,4 @@
-﻿import os, shutil
+import os, shutil
 from tkinter import filedialog
 import customtkinter as ctk
 from core import APP_NAME, DATA_DIR, save_servers
@@ -148,7 +148,7 @@ def render_global_settings(app):
     mus_menu.set(SFX.music_track); mus_menu.pack(side="left")
 
     brow = ctk.CTkFrame(c2, fg_color="transparent"); brow.pack(pady=(10, 14))
-    ctk.CTkButton(brow, text="DIRECTORIO DATOS", width=180, height=38, corner_radius=19, fg_color=P["elev"], hover_color=P["purp"], font=ctk.CTkFont(size=12, weight="bold"), command=lambda: os.startfile(DATA_DIR)).pack(side="left", padx=6)
+    ctk.CTkButton(brow, text="CARPETA DEL HOST", width=180, height=38, corner_radius=19, fg_color=P["elev"], hover_color=P["purp"], font=ctk.CTkFont(size=12, weight="bold"), command=lambda: os.startfile(DATA_DIR)).pack(side="left", padx=6)
     ctk.CTkButton(brow, text="RESETEAR TODO", width=170, height=38, corner_radius=19, fg_color=P["red"], hover_color=P["red_l"], font=ctk.CTkFont(size=12, weight="bold"), command=lambda: (save_servers([]), setattr(app, "servers", []), messagebox.showinfo(APP_NAME, "Configuración reiniciada."))).pack(side="left", padx=6)
 
     foot_btns = ctk.CTkFrame(app.body, fg_color="transparent"); foot_btns.pack(pady=12)

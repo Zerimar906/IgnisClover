@@ -14,7 +14,7 @@ P = {"bg": "#141322", "card": "#1F1D32", "elev": "#28263E", "bdr": "#3A365C", "r
 class AddonsIntegratedView:
     def __init__(self, app, folder, title):
         self.app = app; self.srv = app.srv; self.folder = folder; self.title = title
-        self.tab = "INSTALADOS"; self.src = "Modrinth"; self.page = 0; self.per_page = 16
+        self.tab = "INSTALADOS"; self.src = "Modrinth"; self.page = 0; self.per_page = 12
         self.kind = "plugin" if folder == "plugins" else "mod"
         self.loader = "paper" if folder == "plugins" else "forge"
         self.ver = self.srv.get("mc_version", "1.20.1")
@@ -61,7 +61,7 @@ class AddonsIntegratedView:
             ctk.CTkButton(navp, text="< Anterior", width=90, height=28, corner_radius=14, fg_color=P["card"], hover_color=P["purp"], state="normal" if self.page>0 else "disabled", command=lambda: (setattr(self, "page", self.page-1), self.build())).pack(side="left", padx=3)
             ctk.CTkButton(navp, text="Siguiente >", width=90, height=28, corner_radius=14, fg_color=P["card"], hover_color=P["purp"], state="normal" if self.page<pages-1 else "disabled", command=lambda: (setattr(self, "page", self.page+1), self.build())).pack(side="left", padx=3)
 
-        grid = ctk.CTkFrame(self.content, fg_color="transparent"); grid.pack(fill="both", expand=True)
+        grid = ctk.CTkScrollableFrame(self.content, fg_color="transparent", scrollbar_button_color="#2D2B45", scrollbar_button_hover_color="#6E11B0"); grid.pack(fill="both", expand=True)
         grid.grid_columnconfigure((0, 1), weight=1, uniform="col")
         lbls = []
         for i, (nm, full, en) in enumerate(chunk):
@@ -97,7 +97,7 @@ class AddonsIntegratedView:
         self.q.pack(side="left", fill="x", expand=True, padx=(0, 8)); self.q.bind("<Return>", lambda e: self.do_search())
         ctk.CTkButton(srow, text="BUSCAR", width=105, height=36, corner_radius=18, fg_color=P["red"], hover_color=P["red_l"], font=ctk.CTkFont(weight="bold"), command=self.do_search).pack(side="right")
         self.st_lbl = ctk.CTkLabel(self.content, text="", text_color=P["mut"]); self.st_lbl.pack()
-        self.res_grid = ctk.CTkFrame(self.content, fg_color="transparent"); self.res_grid.pack(fill="both", expand=True)
+        self.res_grid = ctk.CTkScrollableFrame(self.content, fg_color="transparent", scrollbar_button_color="#2D2B45", scrollbar_button_hover_color="#6E11B0"); self.res_grid.pack(fill="both", expand=True)
         self.res_grid.grid_columnconfigure((0, 1), weight=1, uniform="col")
         self.do_search()
 
@@ -107,7 +107,7 @@ class AddonsIntegratedView:
         q = self.q.get().strip(); src = self.src
         def wk():
             try:
-                hits = search_addons(q, self.kind, self.loader, self.ver, src)[:16]
+                hits = search_addons(q, self.kind, self.loader, self.ver, src)[:12]
                 def ui():
                     if not self.res_grid.winfo_exists(): return
                     self.st_lbl.configure(text=f"Mostrando {len(hits)} mejores resultados ({src})", text_color=P["mut"]); ilbls = []

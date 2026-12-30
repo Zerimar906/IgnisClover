@@ -1,8 +1,8 @@
-﻿import os, sys, json, time, threading, requests, zipfile
+import os, sys, json, time, threading, requests, zipfile
 import customtkinter as ctk
 from tkinter import filedialog
 from PIL import Image
-from core import DATA_DIR, save_servers, install_core, get_core_versions, fetch_icon_file
+from core import DATA_DIR, save_servers, install_core, get_core_versions, fetch_icon_file, required_java_for_mc, ensure_java
 
 _BASE = getattr(sys, "_MEIPASS", os.path.abspath("."))
 def _asset(p): return os.path.join(_BASE, p)
@@ -36,8 +36,10 @@ def launch_install_modal(app, name, core, ver, dst, on_error):
         app.after(0, lambda p=pct, m=msg: (bar.set(p), lbl_pct.configure(text=f"{int(p*100)}%    {m}")) if win.winfo_exists() else None)
     def wk():
         try:
-            install_core(core, ver, dst, on_progress=on_prog)
-            ns = {"id": str(int(time.time()*1000)), "name": os.path.basename(dst), "path": dst, "type": core, "mc_version": ver, "jar": "server.jar", "java": "java", "ram": 6, "flags": "-Djline.terminal=jline.UnsupportedTerminal -XX:+UseG1GC"}
+            j_maj = required_java_for_mc(ver)
+            j_bin = ensure_java(j_maj, on_progress=lambda p, m: on_prog(p * 0.45, m))
+            install_core(core, ver, dst, on_progress=lambda p, m: on_prog(0.45 + p * 0.55, m))
+            ns = {"id": str(int(time.time()*1000)), "name": os.path.basename(dst), "path": dst, "type": core, "mc_version": ver, "jar": "server.jar", "java": j_bin, "java_label": f"JAVA {j_maj}", "ram": 6, "flags": "-Djline.terminal=jline.UnsupportedTerminal -XX:+UseG1GC"}
             app.servers.append(ns); save_servers(app.servers)
             app.after(0, lambda: (win.destroy() if win.winfo_exists() else None, app.open_srv(ns)))
         except Exception as e:
