@@ -15,8 +15,8 @@
   </p>
 
   <p>
-    <a href="https://github.com"><strong>Descargar Instalador (v12.0.0)</strong></a> •
-    <a href="https://github.com">Reportar un Problema</a>
+    <a href="https://github.com/Zerimar906/IgnisClover/releases/latest"><strong>Descargar Instalador (v12.0.0)</strong></a> •
+    <a href="https://github.com/Zerimar906/IgnisClover/issues">Reportar un Problema</a>
   </p>
 </div>
 
@@ -47,7 +47,7 @@
 
 ## Instalación Rápida (Windows)
 
-1. Ve a la sección de [**Releases**](https://github.com).
+1. Ve a la sección de [**Releases**](https://github.com/Zerimar906/IgnisClover/releases).
 2. Descarga el instalador `IgnisClover_Setup.exe`.
 3. Ejecuta el asistente de instalación y abre **IgnisClover** desde tu escritorio o menú Inicio.
 
@@ -56,7 +56,7 @@
 ## Ejecución desde Código Fuente
 
 ```bash
-git clone https://github.com
+git clone https://github.com/Zerimar906/IgnisClover.git
 cd IgnisClover
 pip install customtkinter pillow requests pygame psutil pyinstaller
 python main.py
