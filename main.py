@@ -76,7 +76,7 @@ class IgnisClover(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(f"{APP_NAME} v{VER} - Created by {AUTHOR}")
-        self.geometry("1220x770"); self.minsize(1040, 690); self.configure(fg_color="#141322")
+        self.geometry("1220x770"); self.minsize(860, 580); self.configure(fg_color="#141322")
         try:
             self.iconbitmap(_asset("assets/clover.ico"))
             self.wm_iconphoto(True, ImageTk.PhotoImage(file=_asset("assets/app_icon.png")))
@@ -116,6 +116,24 @@ class IgnisClover(ctk.CTk):
         self.after(2500, lambda: check_github_updates(self, silent=True))
         self.show_home()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
+        self._last_scale = 1.30
+        self._resize_job = None
+        self.bind("<Configure>", self._on_win_resize)
+
+    def _on_win_resize(self, event):
+        if event.widget is not self:
+            return
+        if self._resize_job:
+            self.after_cancel(self._resize_job)
+        self._resize_job = self.after(140, lambda: self._apply_responsive_scale(event.width, event.height))
+
+    def _apply_responsive_scale(self, w, h):
+        scale = max(0.88, min(1.45, min(w / 940.0, h / 590.0)))
+        scale = round(scale, 2)
+        if abs(scale - self._last_scale) >= 0.04:
+            self._last_scale = scale
+            ctk.set_widget_scaling(scale)
+
 
     def bind_zoom(self, btn):
         ico = btn.cget("image")
@@ -199,6 +217,154 @@ class IgnisClover(ctk.CTk):
             from scripts_dp_ui import render_scripts_datapacks
             render_scripts_datapacks(self)
         elif key == "settings": self.view_settings()
+    def view_console(self):
+        self.clear_body(); s = self.srv
+        self.banner.configure(text=f"Consola en vivo: '{s['name']}'", fg_color=P["purp"])
+        self.lbl_crumb.configure(text=f"  Inicio  ›  {s['name']}  ›  Consola")
+        if not hasattr(self, "console_logs"): self.console_logs = []
+        if not hasattr(self, "console_filter"): self.console_filter = "ALL"
+        self.console_expanded = False
+
+        top = ctk.CTkFrame(self.body, fg_color="transparent"); top.pack(fill="x", padx=24, pady=(8, 4))
+        pill = ctk.CTkFrame(top, fg_color=P["card"], corner_radius=22, border_width=1, border_color=P["bdr"]); pill.pack(side="left")
+        ctk.CTkLabel(pill, text=f"  {s['name']}", font=ctk.CTkFont(size=14, weight="bold")).grid(row=0, column=0, padx=(16, 18), pady=(6, 0), sticky="w")
+        self.btn_ip = ctk.CTkButton(pill, text=f"> {(self.playit_ip or get_saved_domain() or 'localhost:25565')}", height=20, fg_color="transparent", hover_color=P["elev"], text_color="#C084FC", font=ctk.CTkFont(size=11, weight="bold"), command=self.copy_ip)
+        self.btn_ip.grid(row=1, column=0, padx=(12, 18), pady=(0, 6), sticky="w")
+        ctk.CTkLabel(pill, text=f"{s['type'].lower()}\n{s.get('mc_version','1.20.1')}", text_color=P["mut"], font=ctk.CTkFont(size=11, weight="bold")).grid(row=0, column=1, rowspan=2, padx=(10, 16))
+
+        top_actions = ctk.CTkFrame(top, fg_color="transparent"); top_actions.pack(side="right", pady=6)
+        def toggle_power():
+            self.stop_srv() if getattr(self, "running", False) else self.start_srv()
+            self.after(250, sync_power_btn)
+        self.btn_power = ctk.CTkButton(top_actions, text="", image=self.ico["stop"] if getattr(self, "running", False) else self.ico["play"], width=42, height=42, corner_radius=21, fg_color=P["red"] if getattr(self, "running", False) else "#6E11B0", hover_color=P["red_l"] if getattr(self, "running", False) else "#9333EA", command=toggle_power)
+        self.btn_power.pack(side="left", padx=4)
+        def sync_power_btn():
+            if hasattr(self, "btn_power") and self.btn_power.winfo_exists():
+                on = getattr(self, "running", False)
+                self.btn_power.configure(image=self.ico["stop"] if on else self.ico["play"], fg_color=P["red"] if on else "#6E11B0", hover_color=P["red_l"] if on else "#9333EA")
+                self.after(800, sync_power_btn)
+        sync_power_btn()
+        ctk.CTkButton(top_actions, text="", image=self.ico["restart"], width=42, height=42, corner_radius=21, fg_color=P["elev"], hover_color=P["purp"], border_width=1, border_color=P["bdr"], command=self.restart_srv).pack(side="left", padx=(4, 0))
+
+        self.txt_console = ctk.CTkTextbox(self.body, fg_color="#11101B", corner_radius=20, border_width=1, border_color=P["bdr"], font=ctk.CTkFont(family="Consolas", size=12), wrap="word")
+        self.txt_console.pack(fill="both", expand=True, padx=24, pady=(4, 4))
+        self.txt_console._textbox.tag_config("TEXT", foreground="#F8FAFC")
+        self.txt_console._textbox.tag_config("PREF_INFO", foreground="#38BDF8", font=("Consolas", 11, "bold"))
+        self.txt_console._textbox.tag_config("PREF_WARN", foreground="#FB923C", font=("Consolas", 11, "bold"))
+        self.txt_console._textbox.tag_config("PREF_ERROR", foreground="#F87171", font=("Consolas", 11, "bold"))
+        self.txt_console._textbox.tag_config("LINK", foreground="#38BDF8", underline=True)
+        self.txt_console._textbox.tag_bind("LINK", "<Enter>", lambda e: self.txt_console.configure(cursor="hand2"))
+        self.txt_console._textbox.tag_bind("LINK", "<Leave>", lambda e: self.txt_console.configure(cursor="xterm"))
+        self._ansi_tags_created = set(); self.txt_console.configure(state="disabled")
+
+        corner_tools = ctk.CTkFrame(self.body, fg_color="#1A182B", bg_color="#11101B", corner_radius=14, border_width=1, border_color="#2D2B45")
+        corner_tools.place(in_=self.txt_console, relx=1.0, rely=0.0, x=-18, y=8, anchor="ne"); corner_tools.lift()
+        cycle_order = [("ALL", "Filtro: TODOS", "#6E11B0"), ("INFO", "Filtro: INFO", "#0284C7"), ("WARN", "Filtro: WARN", "#EA580C"), ("ERROR", "Filtro: ERROR", "#DC2626")]
+        order_codes = [x[0] for x in cycle_order]; meta_map = {x[0]: (x[1], x[2]) for x in cycle_order}
+        def cycle_filter():
+            cur = getattr(self, "console_filter", "ALL"); nxt = order_codes[(order_codes.index(cur) + 1) % len(order_codes)]
+            self.console_filter = nxt; lbl, col = meta_map[nxt]; btn_flt.configure(text=lbl, fg_color=col); self._render_console_buffer()
+        cur_lbl, cur_col = meta_map.get(self.console_filter, ("Filtro: TODOS", "#6E11B0"))
+        btn_flt = ctk.CTkButton(corner_tools, text=cur_lbl, width=116, height=24, corner_radius=12, fg_color=cur_col, hover_color="#9333EA", font=ctk.CTkFont(size=10, weight="bold"), command=cycle_filter)
+        btn_flt.pack(side="left", padx=(4, 2), pady=3)
+        ctk.CTkButton(corner_tools, text="🗑", width=26, height=24, corner_radius=12, fg_color="transparent", text_color="#CBD5E1", hover_color="#9F0712", font=ctk.CTkFont(size=11), command=lambda: (self.console_logs.clear(), self._render_console_buffer())).pack(side="left", padx=2, pady=3)
+        def toggle_expand():
+            self.console_expanded = not self.console_expanded
+            if self.console_expanded: top.pack_forget(); self.banner.pack_forget(); btn_exp.configure(text="✕", fg_color="#6E11B0", text_color="#FFFFFF")
+            else: self.banner.pack(side="top", fill="x", before=self.body); top.pack(fill="x", padx=24, pady=(8, 4), before=self.txt_console); btn_exp.configure(text="⛶", fg_color="transparent", text_color="#CBD5E1")
+        btn_exp = ctk.CTkButton(corner_tools, text="⛶", width=26, height=24, corner_radius=12, fg_color="transparent", text_color="#CBD5E1", hover_color="#9333EA", font=ctk.CTkFont(size=11, weight="bold"), command=toggle_expand)
+        btn_exp.pack(side="left", padx=(2, 4), pady=3)
+
+        cmd_row = ctk.CTkFrame(self.body, fg_color="transparent"); cmd_row.pack(fill="x", padx=24, pady=(4, 6))
+        self.ent_cmd = ctk.CTkEntry(cmd_row, placeholder_text="Escribe un comando (ej: op usuario, say Hola, gamemode creative)...", height=40, corner_radius=20, fg_color=P["card"], border_width=1, border_color=P["bdr"])
+        self.ent_cmd.pack(side="left", fill="x", expand=True, padx=(0, 8)); self.ent_cmd.bind("<Return>", lambda e: self.send_cmd())
+        ctk.CTkButton(cmd_row, text="ENVIAR", width=96, height=40, corner_radius=20, fg_color=P["purp"], hover_color=P["purp_l"], font=ctk.CTkFont(size=12, weight="bold"), command=self.send_cmd).pack(side="left")
+        self._render_console_buffer()
+    def _classify_log(self, line):
+        plain = re.sub(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])", "", line)
+        m_lvl = re.search(r"\[(?:\d{2}:\d{2}:\d{2}\s+|[^\]/]+/)?(INFO|WARN|WARNING|ERROR|FATAL)\]", plain, re.IGNORECASE)
+        if m_lvl:
+            tag = m_lvl.group(1).upper()
+            self._last_log_lvl = "ERROR" if tag in ("ERROR", "FATAL") else ("WARN" if tag in ("WARN", "WARNING") else "INFO")
+            return self._last_log_lvl
+        if plain.startswith(("\t", "    ", "at ", "Caused by:", "... ")) and hasattr(self, "_last_log_lvl"): return self._last_log_lvl
+        low = plain.lower()
+        if any(k in low for k in ("exception", "fatal", "caused by:", "traceback", "failed to", "stderr")): self._last_log_lvl = "ERROR"; return "ERROR"
+        if any(k in low for k in ("warning", "deprecated", "mismatch", "can't keep up")): self._last_log_lvl = "WARN"; return "WARN"
+        self._last_log_lvl = "INFO"; return "INFO"
+
+    def _get_ansi_tag(self, hex_col):
+        tag_name = f"ANSI_{hex_col.lstrip('#')}"
+        if tag_name not in self._ansi_tags_created:
+            self.txt_console._textbox.tag_config(tag_name, foreground=hex_col); self._ansi_tags_created.add(tag_name)
+        return tag_name
+
+    def _insert_text_with_links(self, text, base_tag="TEXT"):
+        url_re = re.compile(r"(https?://[^\s<>\x22\x27\]\)]+)"); pos = 0
+        for m in url_re.finditer(text):
+            if m.start() > pos: self.txt_console.insert("end", text[pos:m.start()], base_tag)
+            url = m.group(1); link_tag = f"LNK_{abs(hash(url))}"
+            self.txt_console._textbox.tag_config(link_tag, foreground="#38BDF8", font=("Consolas", 11, "bold"), underline=True)
+            self.txt_console._textbox.tag_bind(link_tag, "<Button-1>", lambda e, u=url: webbrowser.open(u))
+            self.txt_console.insert("end", url, ("LINK", link_tag)); pos = m.end()
+        if pos < len(text): self.txt_console.insert("end", text[pos:], base_tag)
+
+    def _insert_ansi_segments(self, segment):
+        ansi_map = {30:"#94A3B8",31:"#FF3B5C",32:"#10B981",33:"#FBBF24",34:"#38BDF8",35:"#E879F9",36:"#00F5D4",37:"#FFFFFF",90:"#CBD5E1",91:"#FF5C77",92:"#34D399",93:"#FDE047",94:"#60A5FA",95:"#F0ABFC",96:"#22D3EE",97:"#FFFFFF"}
+        cur_tag = "TEXT"
+        for tok in re.split(r"(\x1B\[[0-9;]*m)", segment):
+            if not tok: continue
+            if tok.startswith("\x1B[") and tok.endswith("m"):
+                codes = [int(c) for c in tok[2:-1].split(";") if c.isdigit()]
+                if not codes: cur_tag = "TEXT"; continue
+                i = 0
+                while i < len(codes):
+                    c = codes[i]
+                    if c in (0, 39): cur_tag = "TEXT"
+                    elif c in ansi_map: cur_tag = self._get_ansi_tag(ansi_map[c])
+                    elif c == 38 and i + 2 < len(codes) and codes[i+1] == 5:
+                        n = codes[i+2]
+                        if n < 16: cur_tag = self._get_ansi_tag(["#6B7280","#EF4444","#22C55E","#EAB308","#3B82F6","#D946EF","#06B6D4","#FFFFFF","#9CA3AF","#F87171","#4ADE80","#FACC15","#60A5FA","#E879F9","#22D3EE","#FFFFFF"][n])
+                        elif n < 232: n -= 16; cur_tag = self._get_ansi_tag(f"#{(n//36)*51:02x}{((n//6)%6)*51:02x}{(n%6)*51:02x}")
+                        else: v = 8 + (n - 232) * 10; cur_tag = self._get_ansi_tag(f"#{v:02x}{v:02x}{v:02x}")
+                        i += 2
+                    elif c == 38 and i + 4 < len(codes) and codes[i+1] == 2: cur_tag = self._get_ansi_tag(f"#{codes[i+2]:02x}{codes[i+3]:02x}{codes[i+4]:02x}"); i += 4
+                    i += 1
+            else: self._insert_text_with_links(tok, cur_tag)
+
+    def _insert_level_badge(self, lvl_text):
+        up = lvl_text.upper()
+        self.txt_console.insert("end", lvl_text, "PREF_WARN" if "WARN" in up else ("PREF_ERROR" if ("ERROR" in up or "FATAL" in up) else "PREF_INFO"))
+
+    def _insert_colored_line(self, lvl, raw_line):
+        s_line = re.sub(r"^(?:\x1B\[[0-9;]*m)+", "", raw_line)
+        m = re.match(r"^(\[\d{2}:\d{2}:\d{2}(?:\]\s*\[[^\]/]+/)?\s*)(INFO|WARN|ERROR|FATAL)(\]:?\s*)(.*)$", s_line)
+        if m: self.txt_console.insert("end", m.group(1), "TEXT"); self._insert_level_badge(m.group(2)); self.txt_console.insert("end", m.group(3), "TEXT"); self._insert_ansi_segments(m.group(4)); self.txt_console.insert("end", "\n", "TEXT"); return
+        m2 = re.match(r"^(\[)(INFO|WARN|ERROR|FATAL|IgnisClover)(\]:?\s*)(.*)$", s_line)
+        if m2: self.txt_console.insert("end", m2.group(1), "TEXT"); self._insert_level_badge(m2.group(2)); self.txt_console.insert("end", m2.group(3), "TEXT"); self._insert_ansi_segments(m2.group(4)); self.txt_console.insert("end", "\n", "TEXT"); return
+        self._insert_ansi_segments(s_line); self.txt_console.insert("end", "\n", "TEXT")
+
+    def _render_console_buffer(self):
+        if not hasattr(self, "txt_console") or not self.txt_console.winfo_exists(): return
+        flt = getattr(self, "console_filter", "ALL"); self.txt_console.configure(state="normal"); self.txt_console.delete("1.0", "end")
+        for lvl, text_line in getattr(self, "console_logs", []):
+            if flt == "ALL" or flt == lvl: self._insert_colored_line(lvl, text_line)
+        self.txt_console.see("end"); self.txt_console.configure(state="disabled")
+
+    def copy_ip(self):
+        ip = (self.playit_ip or get_saved_domain() or "localhost:25565"); self.clipboard_clear(); self.clipboard_append(ip)
+        self.btn_ip.configure(text=f"> Copiado: {ip}"); self.after(2000, lambda: self.btn_ip.configure(text=f"> {(self.playit_ip or get_saved_domain() or 'localhost:25565')}") if self.btn_ip.winfo_exists() else None)
+
+    def log(self, line):
+        clean = str(line).rstrip("\r\n")
+        if not clean: return
+        if not hasattr(self, "console_logs"): self.console_logs = []
+        lvl = self._classify_log(clean); self.console_logs.append((lvl, clean))
+        if len(self.console_logs) > 1500: self.console_logs = self.console_logs[-1200:]
+        flt = getattr(self, "console_filter", "ALL")
+        if hasattr(self, "txt_console") and self.txt_console.winfo_exists() and (flt == "ALL" or flt == lvl):
+            self.txt_console.configure(state="normal"); self._insert_colored_line(lvl, clean); self.txt_console.see("end"); self.txt_console.configure(state="disabled")
+
     def tick(self):
         if getattr(self, "running", False) and getattr(self, "srv", None) and self.srv.get("auto_bkp"):
             mins_map = {"Cada 30 minutos": 30, "Cada 1 hora": 60, "Cada 3 horas": 180, "Cada 6 horas": 360}

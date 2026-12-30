@@ -171,7 +171,7 @@ def render_scripts_datapacks(app):
     ctk.CTkButton(top_search, text="INSTALADOS", width=102, height=34, corner_radius=17, fg_color="#2D2947", hover_color=P["purp"], font=ctk.CTkFont(size=11, weight="bold"), command=show_installed).pack(side="left", padx=3, pady=8)
     ctk.CTkButton(top_search, text="API KEY CF", width=92, height=34, corner_radius=17, fg_color="#212033", hover_color="#EA580C", font=ctk.CTkFont(size=11, weight="bold"), command=set_cf_key).pack(side="left", padx=(3, 12), pady=8)
 
-    bar = ctk.CTkFrame(app.body, fg_color=P["card"], corner_radius=22, border_width=1, border_color=P["bdr"]); bar.pack(pady=(4, 8))
+    bar = ctk.CTkFrame(app.body, fg_color="transparent", border_width=0); bar.pack(pady=(4, 8))
     def imp():
         for src in filedialog.askopenfilenames(filetypes=[("Datapacks y Scripts", "*.zip *.sk"), ("Todos", "*.*")]):
             bn = os.path.basename(src); shutil.copy2(src, os.path.join(sk_dir if bn.lower().endswith(".sk") else dp_dir, bn))

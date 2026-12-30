@@ -1,4 +1,4 @@
-﻿import os, sys, math, shutil, threading
+import os, sys, math, shutil, threading
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import filedialog
 from PIL import Image
@@ -26,7 +26,7 @@ class AddonsIntegratedView:
         self.app.banner.configure(text=f"{self.title}: '{self.srv['name']}'", fg_color=P["purp"])
         self.app.lbl_crumb.configure(text=f"  Inicio  ›  {self.srv['name']}  ›  {self.folder.capitalize()}")
 
-        bar = ctk.CTkFrame(self.app.body, fg_color="#11101B", corner_radius=22, border_width=1, border_color=P["bdr"])
+        bar = ctk.CTkFrame(self.app.body, fg_color="transparent", border_width=0)
         bar.pack(pady=(12, 6))
         ctk.CTkButton(bar, text="  INSTALADOS", image=self.app.ico["folder"], compound="left", width=165, height=34, corner_radius=17, fg_color=P["purp"] if self.tab=="INSTALADOS" else "transparent", hover_color=P["purp_l"], font=ctk.CTkFont(size=12, weight="bold"), command=lambda: self.switch("INSTALADOS")).pack(side="left", padx=5, pady=5)
         ctk.CTkButton(bar, text="  DESCARGAR (MODRINTH / CURSEFORGE)", image=self.app.ico["download"], compound="left", width=290, height=34, corner_radius=17, fg_color=P["red"] if self.tab=="DESCARGAR" else "transparent", hover_color=P["red_l"], font=ctk.CTkFont(size=12, weight="bold"), command=lambda: self.switch("DESCARGAR")).pack(side="left", padx=5, pady=5)
